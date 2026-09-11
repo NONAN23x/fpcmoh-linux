@@ -1,0 +1,11 @@
+FPC MOH experimental Ubuntu package
+====================================
+
+Target USB IDs: 10a5:9200 and 10a5:9201
+Upstream MR: https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570
+Source commit: ba10c9398fe4542ff6403549884d0c8687182845
+Source archive SHA-256: 77021ac01625cfecba2187d67ab61ad0a23277eebbea41d009df914af6f760e9
+Build configuration: release, drivers=fpcmoh, introspection=false
+
+This driver is experimental and is not merged upstream. Keep password login
+available. This package does not modify PAM or enroll fingerprints.

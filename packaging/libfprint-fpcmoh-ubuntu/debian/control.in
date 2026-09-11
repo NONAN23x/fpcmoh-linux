@@ -1,0 +1,12 @@
+Package: libfprint-2-2
+Version: @PACKAGE_VERSION@
+Architecture: @ARCHITECTURE@
+Maintainer: @MAINTAINER@
+Installed-Size: @INSTALLED_SIZE@
+Section: libs
+Priority: optional
+Depends: @RUNTIME_DEPENDS@
+Description: experimental libfprint runtime for FPC 10a5:9200
+ Pinned Ubuntu build of upstream libfprint merge request 570 commit
+ @SOURCE_COMMIT@. It contains only the experimental fpcmoh backend and
+ replaces Ubuntu's stock libfprint runtime.
