@@ -1,0 +1,48 @@
+From 6f2086fee71c22c2f06c4e16a486e0774510f0ee Mon Sep 17 00:00:00 2001
+From: NONAN23x <61901753+NONAN23x@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 10:11:31 +0530
+Subject: [PATCH] sigfm: fix strict builds of the tests and benchmark
+
+Declare the test comparison operator before its definition for GCC
+-Wmissing-declarations. Remove the unused impostor hit counter.
+The benchmark computes reported rates from the recorded scores.
+---
+ libfprint/sigfm/sigfm-bench.cpp | 4 +---
+ libfprint/sigfm/tests.cpp       | 2 ++
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/libfprint/sigfm/sigfm-bench.cpp b/libfprint/sigfm/sigfm-bench.cpp
+index beaf1a6..9ba2f98 100644
+--- a/libfprint/sigfm/sigfm-bench.cpp
++++ b/libfprint/sigfm/sigfm-bench.cpp
+@@ -1033,7 +1033,7 @@ int main(int argc, char** argv)
+     const bool keep_trials = !o.scores.empty() || !o.export_dir.empty();
+     std::vector<Trial> trials;
+     std::vector<int> gen_scores, imp_scores;
+-    long genuine_n = 0, genuine_hit = 0, impostor_n = 0, impostor_hit = 0;
++    long genuine_n = 0, genuine_hit = 0, impostor_n = 0;
+     long failed_trials = 0;
+     long long cmp_count = 0;
+     long trial_id = 0;
+@@ -1097,8 +1097,6 @@ int main(int argc, char** argv)
+                 else {
+                     impostor_n++;
+                     imp_scores.push_back(best);
+-                    if (best >= o.threshold)
+-                        impostor_hit++;
+                 }
+             }
+ 
+diff --git a/libfprint/sigfm/tests.cpp b/libfprint/sigfm/tests.cpp
+index f0740cd..f073ca6 100644
+--- a/libfprint/sigfm/tests.cpp
++++ b/libfprint/sigfm/tests.cpp
+@@ -20,6 +20,8 @@
+ #include<vector>
+ 
+ namespace cv {
++bool operator==(const cv::KeyPoint& lhs, const cv::KeyPoint& rhs);
++
+ bool operator==(const cv::KeyPoint& lhs, const cv::KeyPoint& rhs)
+ {
+     return lhs.angle == rhs.angle && lhs.class_id == rhs.class_id &&

@@ -5,8 +5,16 @@ fingerprint sensors, focused on USB device `10a5:9200` in the Mi NoteBook
 Ultra.
 
 > [!WARNING]
-> This driver is not merged upstream. Do not enable fingerprint authentication
-> without preserving password access and a tested package rollback.
+> The driver author [reported a false accept](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570#note_3640128)
+> on this hardware. Keep testing isolated and use password authentication.
+
+## December 2026 research
+
+The [FPC1022 audit](docs/fpc1022-19f4bb5b-audit.md) and
+[two review patches](docs/19f4bb5b-upstream-review.md) target Sergey's
+separate development branch at `19f4bb5b`. They address strict compilation
+and a discarded scan after a successful match. The Arch recipe below still
+targets MR !570 at `ba10c939`.
 
 ## Verified result
 

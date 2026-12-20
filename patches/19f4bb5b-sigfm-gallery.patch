@@ -1,0 +1,55 @@
+From e1c7adb802e68222109ada9a6250b084d0f133c1 Mon Sep 17 00:00:00 2001
+From: NONAN23x <61901753+NONAN23x@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 10:11:31 +0530
+Subject: [PATCH] libfprint: retain scanned prints on successful SIGFM matches
+
+A fresh scan can match one sample without equalling a multi-stage
+template. Skip the scan equality check for SIGFM pairs while keeping
+the gallery membership check for the selected template.
+
+Check the virtual image verification result for a missing scanned
+print so a correct match decision alone cannot mask the regression.
+---
+ libfprint/fpi-device.c      | 4 ++++
+ tests/benchmark-matching.py | 5 ++++-
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/libfprint/fpi-device.c b/libfprint/fpi-device.c
+index 9500b3a..1247b8b 100644
+--- a/libfprint/fpi-device.c
++++ b/libfprint/fpi-device.c
+@@ -2270,7 +2270,11 @@ fpi_device_identify_report (FpDevice *device,
+     }
+   else
+     {
++      /* A fresh SIGFM scan can match one sample in a multi-stage
++       * enrollment without being identical to the whole template. */
+       if (match && print && fpi_print_get_type (print) != FPI_PRINT_NBIS &&
++          !(fpi_print_get_type (match) == FPI_PRINT_SIGFM &&
++            fpi_print_get_type (print) == FPI_PRINT_SIGFM) &&
+           !g_ptr_array_find_with_equal_func (data->gallery, print,
+                                              (GEqualFunc) fp_print_equal, NULL))
+         {
+diff --git a/tests/benchmark-matching.py b/tests/benchmark-matching.py
+index 14710f5..fa1c6aa 100755
+--- a/tests/benchmark-matching.py
++++ b/tests/benchmark-matching.py
+@@ -545,7 +545,8 @@ def worker_main(job_path, out_path):
+ 
+         def verify_cb(source, res, *rest):
+             try:
+-                state['match'], _ = source.verify_finish(res)
++                state['match'], scanned = source.verify_finish(res)
++                state['has_scan'] = scanned is not None
+             except GLib.Error as e:
+                 state['error'] = e.message
+             state['done'] = True
+@@ -554,6 +555,8 @@ def worker_main(job_path, out_path):
+         wait_for_finger_needed()
+         send_image(name)
+         iterate_until(lambda: state['done'], 'verify to finish')
++        if state['match'] and not state['has_scan']:
++            raise Failure('successful virtual image verification lost the scanned print')
+         offset, lines = log_tail(offset)
+         return state, offset, lines
+ 

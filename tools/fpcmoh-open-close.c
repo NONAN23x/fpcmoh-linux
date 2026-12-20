@@ -10,6 +10,11 @@
  */
 
 #include <stdlib.h>
+#include <sys/prctl.h>
+
+#ifndef PROBE_DRIVER
+#define PROBE_DRIVER "fpcmoh"
+#endif
 
 #include <glib.h>
 #include <fprint.h>
@@ -74,6 +79,9 @@ main (void)
   guint timeout_id;
   gboolean opened;
 
+  if (prctl (PR_SET_DUMPABLE, 0) != 0)
+    return EXIT_FAILURE;
+  g_setenv ("FP_DRIVERS_ALLOWLIST", PROBE_DRIVER, TRUE);
   context = fp_context_new ();
   devices = fp_context_get_devices (context);
 
@@ -81,16 +89,17 @@ main (void)
     {
       FpDevice *candidate = g_ptr_array_index (devices, i);
 
-      if (g_strcmp0 (fp_device_get_driver (candidate), "fpcmoh") == 0)
+      if (g_strcmp0 (fp_device_get_driver (candidate), PROBE_DRIVER) == 0)
         {
+          if (target != NULL)
+            return EXIT_FAILURE;
           target = candidate;
-          break;
         }
     }
 
   if (target == NULL)
     {
-      g_printerr ("DEVICE_NOT_FOUND: no fpcmoh device was discovered.\n");
+      g_printerr ("DEVICE_NOT_FOUND: no %s device was discovered.\n", PROBE_DRIVER);
       return EXIT_FAILURE;
     }
 
