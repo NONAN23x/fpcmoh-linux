@@ -1,107 +1,130 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Compare recorded libfprint state with official Arch and GitLab metadata."""
-
-from __future__ import annotations
-
+"""Read upstream metadata. Only the Actions reporting job uses --publish."""
 import argparse
+import hashlib
 import json
-import re
-import urllib.request
-from datetime import datetime, timezone
+import os
 from pathlib import Path
-
+import re
+import subprocess
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE_PATH = ROOT / "packaging/upstream-baseline.json"
-PKGBUILD_PATH = ROOT / "packaging/libfprint-fpcmoh/PKGBUILD"
-ARCH_URL = "https://archlinux.org/packages/extra/x86_64/libfprint/json/"
-MR_URL = (
-    "https://gitlab.freedesktop.org/api/v4/projects/"
-    "libfprint%2Flibfprint/merge_requests/570"
-)
+BASE = json.loads((ROOT / 'packaging/upstream-baseline.json').read_text())
+API = 'https://gitlab.freedesktop.org/api/v4/projects/'
+TITLE = 'Upstream libfprint state changed'
 
 
-def fetch_json(url: str) -> dict[str, object]:
-    request = urllib.request.Request(url, headers={"User-Agent": "fpcmoh-linux-upstream-watch"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+def fetch(url):
+    req = urllib.request.Request(url, headers={'User-Agent': 'fpcmoh-linux-watch'})
+    with urllib.request.urlopen(req, timeout=20) as response:
+        return response.read().decode()
 
 
-def pinned_commit() -> str:
-    match = re.search(
-        r"^_commit=([0-9a-f]{40})$",
-        PKGBUILD_PATH.read_text(encoding="utf-8"),
-        re.MULTILINE,
-    )
-    if not match:
-        raise ValueError("could not read _commit from PKGBUILD")
-    return match.group(1)
+def collect():
+    current, failures = {}, []
+
+    def check(name, reader):
+        try:
+            values = reader()
+            for key, value in values.items():
+                if not re.fullmatch(r'[A-Za-z0-9._:+~-]{1,100}', value):
+                    raise ValueError(key)
+            current.update(values)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            failures.append(name)
+            print(f'{name} unavailable ({type(exc).__name__})')
+
+    def arch(repo, package, key):
+        data = json.loads(fetch(f'https://archlinux.org/packages/{repo}/x86_64/{package}/json/'))
+        return {key: f"{data['pkgver']}-{data['pkgrel']}"}
+
+    def mr(number):
+        data = json.loads(fetch(API + f'libfprint%2Flibfprint/merge_requests/{number}'))
+        prefix = f'mr_{number}_'
+        return {prefix + field: data[field] for field in
+                ('sha', 'state', 'detailed_merge_status')} | {
+                    prefix + 'notes': str(int(data['user_notes_count']))}
+
+    def support():
+        page = fetch('https://fprint.freedesktop.org/supported-devices.html').lower()
+        ids = re.findall(r'<td>\s*([0-9a-f]{4}:[0-9a-f]{4})\s*</td>', page)
+        if len(ids) < 50:
+            raise ValueError('unrecognized device list')
+        return {'development_support': 'listed' if '10a5:9200' in ids else 'absent'}
+
+    check('libfprint', lambda: arch('extra', 'libfprint', 'arch_version'))
+    check('opencv', lambda: arch('extra', 'opencv', 'opencv'))
+    check('openssl', lambda: arch('core', 'openssl', 'openssl'))
+    check('!530', lambda: mr(530))
+    check('!570', lambda: mr(570))
+    check('research', lambda: {'research': json.loads(fetch(
+        API + 'ssubbotin%2Flibfprint/repository/branches/sigfm-benchmark-fpc1022'
+    ))['commit']['id']})
+    check('device list', support)
+    check('recipe', lambda: {'recipe': re.search(
+        r'^_commit=([0-9a-f]{40})$', (ROOT / 'packaging/libfprint-fpcmoh/PKGBUILD').read_text(),
+        re.MULTILINE).group(1)})
+    return current, failures
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--github-output", type=Path)
-    parser.add_argument("--summary", type=Path)
-    parser.add_argument("--report", type=Path, default=Path("upstream-report.md"))
-    args = parser.parse_args()
-
-    baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
-    arch = fetch_json(ARCH_URL)
-    mr = fetch_json(MR_URL)
-    current = {
-        "arch_version": f"{arch['pkgver']}-{arch['pkgrel']}",
-        "mr_570_sha": mr["sha"],
-        "mr_570_state": mr["state"],
-        "mr_570_detailed_merge_status": mr["detailed_merge_status"],
-    }
-    local_pin = pinned_commit()
-    changes = [key for key, value in current.items() if baseline.get(key) != value]
-    if local_pin != baseline["mr_570_sha"]:
-        changes.append("local_pkgbuild_pin")
-
-    checked = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-    lines = [
-        "# Upstream libfprint maintenance report",
-        "",
-        f"Checked: `{checked}`",
-        "",
-        "| Signal | Recorded baseline | Current |",
-        "|---|---|---|",
-        f"| Official Arch libfprint | `{baseline['arch_version']}` | `{current['arch_version']}` |",
-        f"| MR !570 commit | `{baseline['mr_570_sha']}` | `{current['mr_570_sha']}` |",
-        f"| MR !570 state | `{baseline['mr_570_state']}` | `{current['mr_570_state']}` |",
-        "| MR !570 merge status | "
-        f"`{baseline['mr_570_detailed_merge_status']}` | "
-        f"`{current['mr_570_detailed_merge_status']}` |",
-        f"| Local PKGBUILD pin | `{baseline['mr_570_sha']}` | `{local_pin}` |",
-        "",
-    ]
+def report(current, failures, arch, research):
+    baseline = BASE | {'recipe': BASE['mr_570_sha']}
+    changes = [k for k in baseline if k in current and baseline[k] != current[k]]
+    failed = bool(failures or arch != 'success' or research != 'success')
+    status = '🔴 Check failed' if failed else '🟡 Review changes' if changes else '🟢 Checks passed'
+    lines = ['## ' + status, '',
+             '🔴 [False acceptance remains unresolved](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570#note_3640128). Use passwords and keep tests isolated.',
+             '', f'Arch package and linkage — {arch}  ', f'Patched research build — {research}', '']
+    if current.get('development_support') == 'listed':
+        lines.append('🔵 Development list includes 10a5:9200. Verify released packages separately.')
+    if failures:
+        lines.append('Unavailable — ' + ', '.join(failures))
     if changes:
-        lines.extend([
-            "Changes detected: " + ", ".join(f"`{item}`" for item in changes),
-            "",
-            "Do not auto-bump the package. Review upstream changes, determine whether "
-            "FPC support has merged, reapply only still-needed patches, rebuild and test "
-            "offline, and preserve a working rollback before installation.",
-        ])
-    else:
-        lines.append("No recorded upstream signal changed.")
-
-    report = "\n".join(lines) + "\n"
-    args.report.write_text(report, encoding="utf-8")
-    if args.summary:
-        args.summary.write_text(report, encoding="utf-8")
-    else:
-        print(report, end="")
-    if args.github_output:
-        args.github_output.write_text(
-            f"changed={'true' if changes else 'false'}\n"
-            f"report_path={args.report.resolve()}\n",
-            encoding="utf-8",
-        )
-    return 0
+        lines.append('Changed from baseline — ' + ', '.join(changes))
+    lines += ['', '| Signal | Baseline | Live |', '|---|---|---|']
+    for key, value in baseline.items():
+        lines.append(f"| {key} | {value} | {current.get(key, 'unknown')} |")
+    lines += ['', '[!530](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/530) · '
+              '[!570](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570) · '
+              '[Device list](https://fprint.freedesktop.org/supported-devices.html)']
+    return '\n'.join(lines), failed
 
 
-if __name__ == "__main__":
+def gh(*args):
+    return subprocess.check_output(['gh', *args], text=True)
+
+
+def publish(body, url):
+    marker = '<!-- upstream-watch ' + hashlib.sha256(body.encode()).hexdigest() + ' -->'
+    new_body = f'{body}\n\n[Latest check]({url})\n{marker}'
+    endpoint = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/issues'
+    issues = json.loads(gh('api', endpoint + '?state=open&creator=github-actions%5Bbot%5D&per_page=100'))
+    issue = next((i for i in issues if i['title'] == TITLE and 'pull_request' not in i), None)
+    if not issue:
+        gh('issue', 'create', '--title', TITLE, '--body', new_body)
+        return
+    number = str(issue['number'])
+    gh('api', '--method', 'PATCH', endpoint + '/' + number, '-f', 'body=' + new_body)
+    if marker not in issue['body']:
+        summary = body.split('\n| Signal')[0]
+        gh('issue', 'comment', number, '--body', f'{summary}\n[Run details]({url})')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--publish', action='store_true')
+    args = parser.parse_args()
+    body, failed = report(*collect(), os.getenv('ARCH_RESULT', 'unchecked'),
+                          os.getenv('RESEARCH_RESULT', 'unchecked'))
+    print(body)
+    if args.publish:
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
+            print(body, file=stream)
+        publish(body, f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}")
+    return int(failed)
+
+
+if __name__ == '__main__':
     raise SystemExit(main())

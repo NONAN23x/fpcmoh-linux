@@ -8,14 +8,28 @@ the official package. This avoids silently losing device support, but also means
 the pinned package can miss upstream security, ABI, dependency, and compatibility
 fixes. Treat every official update as a review signal.
 
-The weekly `Watch upstream libfprint` workflow compares:
+## Weekly checks
 
-- the official Arch libfprint version;
-- MR !570's head commit, state, and merge status;
-- the commit pinned in the PKGBUILD.
+Every Monday at 03:17 UTC (08:47 IST), Watch upstream libfprint builds the
+pinned Arch package, checks its extracted library for missing dependencies
+and symbols, and retains artifacts for seven days. A second isolated CI job
+applies the two research patches to Sergey's pinned `19f4bb5b` revision and
+runs strict builds, SIGFM, virtual matching, Meson and hwdb checks.
+These patches do not enter the Arch package. Ubuntu coverage awaits PR #3.
 
-It opens one maintenance issue when a recorded signal changes. It never modifies
-the PKGBUILD or publishes a package automatically.
+The report compares Arch libfprint, OpenCV, OpenSSL, both MR heads, states,
+merge statuses and discussion counts, the development device list, the
+research branch and the recipe pin against `packaging/upstream-baseline.json`.
+Review changes before updating that file. A development listing requires
+separate release confirmation. CI cannot inspect locally installed libraries.
+
+The reporter refreshes the open bot issue and comments when the report
+changes. A failed lookup marks the run failed. Use manual dispatch on main
+to retry. If GitHub disables scheduling after inactivity, enable the workflow
+in Actions. A disabled workflow cannot send its own reminder.
+
+The [reported false accept](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570#note_3640128)
+remains unresolved. Keep testing isolated even when all checks pass.
 
 ## Updating the package safely
 
@@ -37,9 +51,10 @@ the PKGBUILD or publishes a package automatically.
 
 ## GitHub Actions package workflow
 
-`Build Arch package` has two activation paths:
+`Build Arch package` supports three activation paths:
 
 - manual dispatch: builds, tests, attests, and stores a workflow artifact;
+- weekly caller: builds and checks a temporary artifact without releasing it;
 - a `v*` tag: performs the same build and creates a GitHub Release.
 
 The job builds as an unprivileged user inside an ephemeral Arch container. It

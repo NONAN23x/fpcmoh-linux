@@ -1,5 +1,14 @@
 {
-  "arch_version": "1.94.10-2",
+  "arch_version": "1.94.100-2",
+  "opencv": "5.1.0-6",
+  "openssl": "4.1.1-1",
+  "development_support": "absent",
+  "research": "19f4bb5b26d1cf1a0e2cbfaf8939c90dca0b1ad7",
+  "mr_530_sha": "bc986621b906546836cb008355c1e8d5cd88a0db",
+  "mr_530_state": "opened",
+  "mr_530_detailed_merge_status": "need_rebase",
+  "mr_530_notes": "126",
+  "mr_570_notes": "15",
   "mr_570_sha": "ba10c9398fe4542ff6403549884d0c8687182845",
   "mr_570_state": "opened",
   "mr_570_detailed_merge_status": "need_rebase"

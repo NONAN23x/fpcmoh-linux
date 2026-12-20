@@ -5,8 +5,12 @@ fingerprint sensors, focused on USB device `10a5:9200` in the Mi NoteBook
 Ultra.
 
 > [!WARNING]
-> This driver is not merged upstream. Do not enable fingerprint authentication
-> without preserving password access and a tested package rollback.
+> **Use password authentication and keep this driver in isolated testing.**
+> The [driver author reported a false accept](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570#note_3640128)
+> on `10a5:9200` firmware `11.26.1.44`. An unenrolled finger authenticated.
+> Installing this package can activate fingerprint unlock through existing
+> desktop policies. The [December fixes](https://github.com/NONAN23x/fpcmoh-linux/blob/eb83de8/docs/19f4bb5b-upstream-review.md)
+> address compilation and scan reporting. The matching risk remains open.
 
 ## Verified result
 

@@ -1,5 +1,9 @@
 # libfprint-fpcmoh package
 
+> [!WARNING]
+> [An unenrolled finger was accepted](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570#note_3640128)
+> on this sensor. Keep builds isolated and use password authentication.
+
 - Source: libfprint MR `!570`.
 - Commit: `ba10c9398fe4542ff6403549884d0c8687182845`.
 - Source archive SHA-256: `77021ac01625cfecba2187d67ab61ad0a23277eebbea41d009df914af6f760e9`.

@@ -7,38 +7,70 @@ on:
 
 permissions:
   contents: read
-  issues: write
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
 
 jobs:
-  check:
+  arch:
+    uses: ./.github/workflows/build-arch-package.yml
+    with:
+      maintenance: true
+
+  research:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    container: archlinux:base-devel
     steps:
-      - name: Check out repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Compare recorded and current upstream state
-        id: upstream
+      - name: Install build and virtual test dependencies in CI
         run: >-
-          python3 scripts/check-upstream.py
-          --github-output "$GITHUB_OUTPUT"
-          --summary "$GITHUB_STEP_SUMMARY"
-          --report "$RUNNER_TEMP/upstream-report.md"
+          pacman -Syu --noconfirm --needed
+          git glib2-devel gobject-introspection meson python-cairo python-gobject
+          systemd cairo doctest umockdev libgudev libgusb opencv openssl pixman
+          python-numpy python-pillow
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Test pinned FPC1022 patches with virtual fixtures
+        shell: bash
+        run: |
+          useradd -m builder
+          runuser -u builder -- bash -eu -o pipefail <<'BUILD'
+          patches="$PWD/patches"
+          cd /home/builder
+          git init -q source
+          cd source
+          pin=19f4bb5b26d1cf1a0e2cbfaf8939c90dca0b1ad7
+          git fetch --depth=1 https://gitlab.freedesktop.org/ssubbotin/libfprint.git "$pin"
+          git checkout --detach "$pin"
+          git apply "$patches/19f4bb5b-sigfm-strict.patch" "$patches/19f4bb5b-sigfm-gallery.patch"
+          meson setup build --wrap-mode=nodownload --werror -Ddrivers=all -Ddoc=false -Dinstalled-tests=false
+          meson compile -C build
+          meson compile -C build sigfm-bench
+          build/libfprint/sigfm/sigfm-tests
+          meson test -C build --no-suite data --print-errorlogs
+          meson test -C build udev-hwdb --print-errorlogs
+          python3 tests/benchmark-matching.py --smoke tests/benchmark-fixtures --builddir "$PWD/build"
+          BUILD
 
-      - name: Open one maintenance issue
-        if: steps.upstream.outputs.changed == 'true'
+  report:
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [arch, research]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Refresh maintenance issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          REPORT: ${{ steps.upstream.outputs.report_path }}
-        shell: bash
-        run: |
-          existing=$(gh issue list --state open \
-            --search 'in:title "Upstream libfprint state changed"' \
-            --json number --jq '.[0].number // empty')
-          if [[ -z "$existing" ]]; then
-            gh issue create \
-              --title 'Upstream libfprint state changed' \
-              --body-file "$REPORT"
-          else
-            printf 'Existing maintenance issue: #%s\n' "$existing"
-          fi
+          ARCH_RESULT: ${{ needs.arch.result }}
+          RESEARCH_RESULT: ${{ needs.research.result }}
+        run: python3 scripts/check-upstream.py --publish
