@@ -14,6 +14,7 @@ EXPERIMENT_LOG.md
 
 # Local build and research worktrees
 build/
+/fpcctl/target/
 work/
 packaging/*/src/
 packaging/*/pkg/

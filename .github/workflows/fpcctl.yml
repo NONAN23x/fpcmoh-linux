@@ -1,0 +1,49 @@
+name: Build fpcctl
+on:
+  push:
+    branches: ['feature/rust-fpcctl', main]
+    paths: ['fpcctl/**', 'packaging/fpcctl/**', '.github/workflows/fpcctl.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: archlinux:base-devel
+    steps:
+      - name: Install CI dependencies
+        run: pacman -Syu --needed --noconfirm rust git jq systemd
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Package as unprivileged builder
+        shell: bash
+        run: |
+          useradd -m builder
+          install -d -o builder -g builder dist
+          cp -r fpcctl dist/
+          cp packaging/fpcctl/PKGBUILD dist/
+          cd dist
+          runuser -u builder -- bash -eu -o pipefail <<'BUILD'
+          version=$(sed -n 's/^pkgver=//p' PKGBUILD)
+          tar --format=gnu --mtime=@0 --owner=0 --group=0 --mode=644 -czf "fpcctl-$version.tar.gz" fpcctl/Cargo.toml fpcctl/Cargo.lock fpcctl/src/{main,ledger}.rs
+          makepkg --noconfirm
+          package="fpcctl-$version-1-x86_64.pkg.tar.zst"
+          mkdir inspect
+          bsdtar -xf "$package" -C inspect
+          test "$(find inspect/usr -type f)" = inspect/usr/bin/fpcctl
+          rc=0
+          inspect/usr/bin/fpcctl inventory --json > inventory.json || rc=$?
+          test "$rc" -le 1
+          jq -e --arg v "$version" '.version == $v and .mode == "inventory" and (.ok | type == "boolean")' inventory.json
+          sha256sum "$package" "fpcctl-$version.tar.gz" > SHA256SUMS
+          BUILD
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fpcctl
+          path: |
+            dist/*.pkg.tar.zst
+            dist/*.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error

@@ -1,0 +1,27 @@
+pkgname=fpcctl
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Read-only FPC diagnostics and offline trial summaries'
+arch=(x86_64)
+url='https://github.com/NONAN23x/fpcmoh-linux'
+license=(LGPL-2.1-or-later)
+depends=(glibc libgcc binutils systemd)
+makedepends=(rust)
+options=(!debug)
+source=("fpcctl-$pkgver.tar.gz")
+sha256sums=('65499ffc561b6405d3ff1097927759541ecb1f7ea9835902d7986eda73ee3521')
+
+build() {
+  cd fpcctl
+  cargo build --release --frozen --target-dir target
+}
+
+check() {
+  cd fpcctl
+  cargo test --release --frozen --target-dir target
+  [[ "$(target/release/fpcctl --version)" == "fpcctl $pkgver" ]]
+}
+
+package() {
+  install -Dm755 fpcctl/target/release/fpcctl "$pkgdir/usr/bin/fpcctl"
+}

@@ -1,0 +1,10 @@
+[package]
+name = "fpcctl"
+version = "0.2.0"
+edition = "2024"
+license = "LGPL-2.1-or-later"
+publish = false
+
+[profile.release]
+strip = true
+overflow-checks = true

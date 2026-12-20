@@ -12,6 +12,12 @@ Ultra.
 > desktop policies. The [December fixes](https://github.com/NONAN23x/fpcmoh-linux/blob/eb83de8/docs/19f4bb5b-upstream-review.md)
 > address compilation and scan reporting. The matching risk remains open.
 
+## Rust diagnostics
+
+[fpcctl](fpcctl/README.md) is a separate read-only Arch Linux CLI.
+Use `fpcctl doctor` to check dependencies and cached rollback candidates,
+or `fpcctl report --json` for automation. It does not install a driver.
+
 ## Verified result
 
 - Hardware: FPC `10a5:9200`, firmware `11.26.1.44`.
