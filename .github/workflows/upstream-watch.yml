@@ -14,9 +14,7 @@ concurrency:
 
 jobs:
   arch:
-    uses: ./.github/workflows/build-arch-package.yml
-    with:
-      maintenance: true
+    uses: ./.github/workflows/check-arch-package.yml
 
   research:
     runs-on: ubuntu-latest

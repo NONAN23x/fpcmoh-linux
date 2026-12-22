@@ -1,11 +1,6 @@
 name: Build Arch package
 
 on:
-  workflow_call:
-    inputs:
-      maintenance:
-        type: boolean
-        default: false
   workflow_dispatch:
   push:
     tags:
@@ -16,84 +11,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    outputs:
-      package_version: ${{ steps.inspect.outputs.package_version }}
-    container:
-      image: archlinux:base-devel
-    permissions:
-      contents: read
-    steps:
-      - name: Install Arch build dependencies
-        run: >-
-          pacman -Syu --noconfirm --needed
-          git glib2 glibc libgcc libgudev libgusb opencv openssl pixman
-          glib2-devel gobject-introspection meson python-cairo python-gobject
-          systemd cairo doctest umockdev
-
-      - name: Check out repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          persist-credentials: false
-
-      - name: Build as an unprivileged user
-        shell: bash
-        run: |
-          useradd --create-home builder
-          install -d -o builder -g builder "$GITHUB_WORKSPACE/dist" "$GITHUB_WORKSPACE/.makepkg"
-          chown -R builder:builder "$GITHUB_WORKSPACE"
-          cd "$GITHUB_WORKSPACE/packaging/libfprint-fpcmoh"
-          runuser -u builder -- env \
-            PKGDEST="$GITHUB_WORKSPACE/dist" \
-            BUILDDIR="$GITHUB_WORKSPACE/.makepkg" \
-            makepkg --clean --cleanbuild --force --noconfirm
-
-      - name: Inspect package and generate checksum
-        id: inspect
-        shell: bash
-        run: |
-          mapfile -t packages < <(find dist -maxdepth 1 -type f -name '*.pkg.tar.zst' -print)
-          mapfile -t primary < <(find dist -maxdepth 1 -type f \
-            -name 'libfprint-fpcmoh-[0-9]*-x86_64.pkg.tar.zst' -print)
-          if (( ${#packages[@]} < 1 || ${#primary[@]} != 1 )); then
-            printf 'Expected one primary package; found %d total and %d primary\n' \
-              "${#packages[@]}" "${#primary[@]}" >&2
-            exit 1
-          fi
-          identity=$(pacman -Qp "${primary[0]}")
-          package_version=${identity#* }
-          printf '%s\n' "$identity"
-          printf 'package_version=%s\n' "$package_version" >> "$GITHUB_OUTPUT"
-          package_files=$(pacman -Qlp "${primary[0]}")
-          [[ "$package_files" == *'usr/lib/libfprint-2.so.2'* ]]
-          [[ "$package_files" == *'usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb'* ]]
-          mkdir -p .makepkg/check
-          bsdtar -xf "${primary[0]}" -C .makepkg/check
-          library=.makepkg/check/usr/lib/libfprint-2.so.2
-          readelf -d "$library" | grep NEEDED
-          runuser -u builder -- env LC_ALL=C ldd -r "$library" 2>&1 | tee .makepkg/linkage.txt
-          if grep -E 'not found|undefined symbol' .makepkg/linkage.txt; then exit 1; fi
-          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$package_version" ]]; then
-            printf 'Tag %s must equal package version tag v%s\n' \
-              "$GITHUB_REF_NAME" "$package_version" >&2
-            exit 1
-          fi
-          (cd dist && sha256sum *.pkg.tar.zst > SHA256SUMS)
-          cat dist/SHA256SUMS
-
-      - name: Upload workflow artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: libfprint-fpcmoh-${{ github.sha }}
-          path: |
-            dist/*.pkg.tar.zst
-            dist/SHA256SUMS
-          if-no-files-found: error
-          retention-days: 7
+    uses: ./.github/workflows/check-arch-package.yml
 
   attest:
-    if: ${{ !inputs.maintenance }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -110,7 +30,7 @@ jobs:
           subject-path: dist/*.pkg.tar.zst
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v') && !inputs.maintenance
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, attest]
     runs-on: ubuntu-latest
     permissions:
