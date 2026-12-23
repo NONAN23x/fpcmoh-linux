@@ -69,6 +69,14 @@ attestation improve integrity and provenance, but they are not substitutes for
 an Arch packager signature or local review. Arch is rolling, so dependency
 versions in future runner images can also change the resulting binary.
 
+`Build Ubuntu package` runs for relevant pull requests and changes on `main`,
+or by manual dispatch. It builds on Ubuntu 24.04 as the unprivileged runner user,
+runs SIGFM and available Meson tests, generates release-specific dependencies,
+checks the package ABI and payload boundaries, and uploads the `.deb` plus its
+checksum as a workflow artifact. It does not publish a release or install the
+package. Ubuntu 26.04 has also been built and hardware-tested locally; adding a
+hosted 26.04 CI lane remains future work.
+
 Create a release only after a successful manual run and reviewed version bump:
 
 ```bash

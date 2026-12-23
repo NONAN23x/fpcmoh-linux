@@ -21,6 +21,9 @@ packaging/*/pkg/
 packaging/*/*.pkg.tar.*
 packaging/*/*.log
 packaging/*/*.tar.gz
+packaging/*/*.deb
+dist-ubuntu/
+.ubuntu-build/
 
 # Personalized research harnesses
 tools/fpcmoh-enroll-private.c

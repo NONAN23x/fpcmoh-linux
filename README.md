@@ -46,6 +46,7 @@ rates or spoof resistance.
 
 - `docs/` — sanitized hardware inventory and research results.
 - `packaging/libfprint-fpcmoh/` — reproducible Arch package recipe.
+- `packaging/libfprint-fpcmoh-ubuntu/` — reproducible Ubuntu package builder.
 - `tools/` — narrow open/close, capture, and offline SIGFM research tools.
 - [`CREDITS.md`](CREDITS.md) — upstream authorship and project provenance.
 - `.github/workflows/` — pinned package build/release and upstream monitoring.
@@ -109,6 +110,14 @@ makepkg
 The package conflicts with stock `libfprint`. Installation is intentionally
 not automated. See the [package notes](packaging/libfprint-fpcmoh/README.md)
 for scope and rollback requirements.
+
+## Ubuntu package
+
+The [Ubuntu package builder](packaging/libfprint-fpcmoh-ubuntu/README.md)
+verifies the same pinned MR source, builds only `fpcmoh`, runs offline tests,
+derives release-specific runtime dependencies, and creates a `.deb` without
+installing it. Its verifier checks the library ABI and rejects PAM or `/etc`
+payloads. Installation and rollback remain explicit user-operated steps.
 
 ## Privacy boundary
 
