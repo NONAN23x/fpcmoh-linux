@@ -1,0 +1,39 @@
+# Unmerged !570; no downstream driver changes.
+pkgname=libfprint-fpcmoh
+pkgver=1.94.100.fpc1022.g5796cc4e
+pkgrel=1
+pkgdesc='Experimental FPC1022 driver with unresolved false acceptance risk'
+arch=(x86_64)
+url='https://gitlab.freedesktop.org/ssubbotin/libfprint/-/tree/5796cc4e5aa394bec8b1057350fc6088f449b489'
+license=(LGPL-2.1-or-later)
+depends=(glib2 glibc libgcc libgudev libgusb 'opencv>=5.1' 'opencv<5.2' openssl libssl.so libcrypto.so pixman)
+makedepends=(glib2-devel gobject-introspection meson python-cairo python-gobject systemd)
+checkdepends=(cairo doctest umockdev)
+provides=("libfprint=$pkgver" libfprint-2.so)
+conflicts=(libfprint)
+source=(libfprint-5796cc4e.tar.gz)
+sha256sums=(0f0dbaf3db01055dbd3c9829443c9719ba36f98c4f73c6292a526d679e33f47e)
+
+build() {
+  arch-meson libfprint build --wrap-mode=nodownload -Ddrivers=all -Ddoc=false -Dinstalled-tests=false
+  meson compile -C build -j 4
+  meson compile -C build -j 4 sigfm-bench
+}
+
+check() {
+  # Upstream invokes the generator unquoted in paths containing spaces.
+  sed -i 's/^\$UDEV_HWDB > /"$UDEV_HWDB" > /' libfprint/tests/test-generated-hwdb.sh
+  meson test -C build -j 1 --no-suite data --print-errorlogs
+  meson test -C build udev-hwdb --print-errorlogs
+  build/libfprint/sigfm/sigfm-tests
+  python3 libfprint/tests/benchmark-matching.py --smoke libfprint/tests/benchmark-fixtures --builddir "$PWD/build"
+  build/libfprint/fprint-list-udev-hwdb > build/verified.hwdb
+  grep -A1 '^# Supported by libfprint driver fpc1022$' build/verified.hwdb | grep -Fq 'usb:v10A5p9200*'
+  LC_ALL=C ldd -r build/libfprint/libfprint-2.so.2 > build/linkage.txt 2>&1
+  if grep -E 'not found|undefined symbol' build/linkage.txt; then return 1; fi
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 build/verified.hwdb "$pkgdir/usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb"
+}
