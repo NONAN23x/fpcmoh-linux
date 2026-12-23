@@ -20,6 +20,10 @@ or `fpcctl report --json` for automation. It does not install a driver.
 
 ## Verified result
 
+[December FPC1022 hardware pilot (5796cc4e)](docs/5796cc4e-hardware.md):
+30 genuine accepts and 30 other-finger rejections on one participant.
+This isolated test used a newer revision than the default Arch recipe.
+
 - Hardware: FPC `10a5:9200`, firmware `11.26.1.44`.
 - Driver base: libfprint MR
   [!570](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570).
