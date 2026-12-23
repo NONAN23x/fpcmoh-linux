@@ -64,7 +64,7 @@ def collect():
     ))['commit']['id']})
     check('device list', support)
     check('recipe', lambda: {'recipe': re.search(
-        r'^_commit=([0-9a-f]{40})$', (ROOT / 'packaging/libfprint-fpcmoh/PKGBUILD').read_text(),
+        r'^_commit=([0-9a-f]{40})$', (ROOT / 'packaging/libfprint-fpc1022/PKGBUILD').read_text(),
         re.MULTILINE).group(1)})
     return current, failures
 
@@ -76,7 +76,7 @@ def report(current, failures, arch, research):
     status = '🔴 Check failed' if failed else '🟡 Review changes' if changes else '🟢 Checks passed'
     lines = ['## ' + status, '',
              '🔴 [False acceptance remains unresolved](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/570#note_3640128). Use passwords and keep tests isolated.',
-             '', f'Arch package and linkage — {arch}  ', f'Patched research build — {research}', '']
+             '', f'Arch package and linkage — {arch}  ', f'Strict pinned build — {research}', '']
     if current.get('development_support') == 'listed':
         lines.append('🔵 Development list includes 10a5:9200. Verify released packages separately.')
     if failures:

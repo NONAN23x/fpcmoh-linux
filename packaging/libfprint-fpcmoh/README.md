@@ -1,3 +1,5 @@
+> Historical recipe only. Use the [current FPC1022 recipe](../libfprint-fpc1022/README.md) for 10a5:9200.
+
 # libfprint-fpcmoh package
 
 > [!WARNING]

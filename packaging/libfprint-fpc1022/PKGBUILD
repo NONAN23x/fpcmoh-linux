@@ -1,4 +1,5 @@
 # Unmerged !570; no downstream driver changes.
+_commit=5796cc4e5aa394bec8b1057350fc6088f449b489
 pkgname=libfprint-fpcmoh
 pkgver=1.94.100.fpc1022.g5796cc4e
 pkgrel=1
@@ -8,7 +9,7 @@ url='https://gitlab.freedesktop.org/ssubbotin/libfprint/-/tree/5796cc4e5aa394bec
 license=(LGPL-2.1-or-later)
 depends=(glib2 glibc libgcc libgudev libgusb 'opencv>=5.1' 'opencv<5.2' openssl libssl.so libcrypto.so pixman)
 makedepends=(glib2-devel gobject-introspection meson python-cairo python-gobject systemd)
-checkdepends=(cairo doctest umockdev)
+checkdepends=(cairo doctest umockdev python-numpy python-pillow)
 provides=("libfprint=$pkgver" libfprint-2.so)
 conflicts=(libfprint)
 source=(libfprint-5796cc4e.tar.gz)

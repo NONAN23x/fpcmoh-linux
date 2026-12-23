@@ -1,6 +1,15 @@
 # Research status
 
-Updated: 2026-07-16
+Updated: 2026-12-23
+
+Installed on Mi NoteBook Ultra: FPC1022 `5796cc4e-1`. Existing enrollment
+worked after upgrade, 3/3 suspend cycles and reboot. Wrong finger rejected.
+[Hardware report and limitations](5796cc4e-hardware.md). Experimental;
+use passwords for authentication.
+
+---
+
+**Historical snapshot below: 2026-07-16.**
 
 ## Target
 

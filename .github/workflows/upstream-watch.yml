@@ -30,24 +30,23 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
-      - name: Test pinned FPC1022 patches with virtual fixtures
+      - name: Test pinned FPC1022 revision with virtual fixtures
         shell: bash
         run: |
           useradd -m builder
           runuser -u builder -- bash -eu -o pipefail <<'BUILD'
-          patches="$PWD/patches"
+          pin=$(sed -n 's/^_commit=//p' packaging/libfprint-fpc1022/PKGBUILD)
+          [[ "$pin" =~ ^[a-f0-9]{40}$ ]]
           cd /home/builder
           git init -q source
           cd source
-          pin=19f4bb5b26d1cf1a0e2cbfaf8939c90dca0b1ad7
-          git fetch --depth=1 https://gitlab.freedesktop.org/ssubbotin/libfprint.git "$pin"
+          git fetch --depth=1 https://gitlab.freedesktop.org/libfprint/libfprint.git "$pin"
           git checkout --detach "$pin"
-          git apply "$patches/19f4bb5b-sigfm-strict.patch" "$patches/19f4bb5b-sigfm-gallery.patch"
           meson setup build --wrap-mode=nodownload --werror -Ddrivers=all -Ddoc=false -Dinstalled-tests=false
           meson compile -C build
           meson compile -C build sigfm-bench
           build/libfprint/sigfm/sigfm-tests
-          meson test -C build --no-suite data --print-errorlogs
+          meson test -C build -j 1 --no-suite data --print-errorlogs
           meson test -C build udev-hwdb --print-errorlogs
           python3 tests/benchmark-matching.py --smoke tests/benchmark-fixtures --builddir "$PWD/build"
           BUILD

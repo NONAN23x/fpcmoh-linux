@@ -40,3 +40,18 @@ No other participants, spoof tests or paired comparison against the previous
 matcher. These results cannot isolate the effect of the new rule or be
 compared directly with threshold-24 benchmarks. Use passwords for authentication.
 Only aggregate results are published.
+
+## Installed driver follow-up · 23 December 2026
+
+After upgrading from 19f4bb5b to `1.94.100.fpc1022.g5796cc4e-1`, the
+operator retained the right-index enrollment. `fprintd-verify` accepted
+the right index and rejected the left index without re-enrollment.
+
+KDE fingerprint unlock worked after all three suspend/resume cycles and
+after reboot. The operator reported rejection on every wrong-finger attempt.
+These checks are separate from the 60 trials above. They cover KDE screen
+unlock, not SDDM login.
+
+Post-reboot `fpcctl doctor` 0.2.0 passed: USB 10a5:9200 present,
+fprintd 1.94.5-2.1 active, OpenCV 5.1.0-6.1 and direct dependencies present.
+These checks establish functionality on this laptop, not authentication safety.

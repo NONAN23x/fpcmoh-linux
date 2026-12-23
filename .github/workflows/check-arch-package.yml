@@ -26,7 +26,7 @@ jobs:
           pacman -Syu --noconfirm --needed
           git glib2 glibc libgcc libgudev libgusb opencv openssl pixman
           glib2-devel gobject-introspection meson python-cairo python-gobject
-          systemd cairo doctest umockdev
+          systemd cairo doctest umockdev python-numpy python-pillow
 
       - name: Check out repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -39,7 +39,14 @@ jobs:
           useradd --create-home builder
           install -d -o builder -g builder "$GITHUB_WORKSPACE/dist" "$GITHUB_WORKSPACE/.makepkg"
           chown -R builder:builder "$GITHUB_WORKSPACE"
-          cd "$GITHUB_WORKSPACE/packaging/libfprint-fpcmoh"
+          cd "$GITHUB_WORKSPACE/packaging/libfprint-fpc1022"
+          runuser -u builder -- bash -eu -o pipefail <<'SOURCE'
+          pin=$(sed -n 's/^_commit=//p' PKGBUILD)
+          [[ "$pin" =~ ^[a-f0-9]{40}$ ]]
+          git init -q --bare /home/builder/source.git
+          git --git-dir=/home/builder/source.git fetch --depth=1 https://gitlab.freedesktop.org/libfprint/libfprint.git "$pin"
+          git --git-dir=/home/builder/source.git archive --format=tar.gz --prefix=libfprint/ -o "libfprint-${pin:0:8}.tar.gz" "$pin"
+          SOURCE
           runuser -u builder -- env \
             PKGDEST="$GITHUB_WORKSPACE/dist" \
             BUILDDIR="$GITHUB_WORKSPACE/.makepkg" \
@@ -66,6 +73,7 @@ jobs:
           [[ "$package_files" == *'usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb'* ]]
           mkdir -p .makepkg/check
           bsdtar -xf "${primary[0]}" -C .makepkg/check
+          grep -A1 '^# Supported by libfprint driver fpc1022$' .makepkg/check/usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb | grep -F 'usb:v10A5p9200*'
           library=.makepkg/check/usr/lib/libfprint-2.so.2
           readelf -d "$library" | grep NEEDED
           runuser -u builder -- env LC_ALL=C ldd -r "$library" 2>&1 | tee .makepkg/linkage.txt

@@ -22,7 +22,10 @@ or `fpcctl report --json` for automation. It does not install a driver.
 
 [December FPC1022 hardware pilot (5796cc4e)](docs/5796cc4e-hardware.md):
 30 genuine accepts and 30 other-finger rejections on one participant.
-This isolated test used a newer revision than the default Arch recipe.
+The current Arch recipe uses that revision (10a5:9200 only). The existing
+right-index enrollment worked after upgrade, three suspend cycles and reboot.
+
+### Historical results
 
 - Hardware: FPC `10a5:9200`, firmware `11.26.1.44`.
 - Driver base: libfprint MR
@@ -45,7 +48,7 @@ rates or spoof resistance.
 ## Repository layout
 
 - `docs/` — sanitized hardware inventory and research results.
-- `packaging/libfprint-fpcmoh/` — reproducible Arch package recipe.
+- `packaging/libfprint-fpc1022/` — reproducible Arch package recipe.
 - `tools/` — narrow open/close, capture, and offline SIGFM research tools.
 - [`CREDITS.md`](CREDITS.md) — upstream authorship and project provenance.
 - `.github/workflows/` — pinned package build/release and upstream monitoring.
@@ -99,15 +102,15 @@ host change; this repository does not modify PAM automatically.
 ## Arch package
 
 Review the source pin, checksums, patches, and
-[`PKGBUILD`](packaging/libfprint-fpcmoh/PKGBUILD) before building:
+[`PKGBUILD`](packaging/libfprint-fpc1022/PKGBUILD) and [source preparation instructions](packaging/libfprint-fpc1022/README.md) before building:
 
 ```bash
-cd packaging/libfprint-fpcmoh
-makepkg
+cd packaging/libfprint-fpc1022
+# Follow README.md here to generate the pinned source archive before makepkg.
 ```
 
 The package conflicts with stock `libfprint`. Installation is intentionally
-not automated. See the [package notes](packaging/libfprint-fpcmoh/README.md)
+not automated. See the [package notes](packaging/libfprint-fpc1022/README.md)
 for scope and rollback requirements.
 
 ## Privacy boundary

@@ -49,14 +49,16 @@ jobs:
         shell: bash
         run: |
           printf '%s\n' \
-            'Experimental package for FPC Disum 10a5:9200/9201.' \
-            'An unenrolled finger was accepted on 10a5:9200. Use passwords and restrict this build to isolated tests.' \
+            'Experimental FPC1022 driver for 10a5:9200 only. OpenCV 5.1 required. No 9201 support.' \
+            '[Hardware pilot and limitations](https://github.com/NONAN23x/fpcmoh-linux/blob/main/docs/5796cc4e-hardware.md)' \
+            'One-to-one SIGFM matching, provisional threshold 50. Existing desktop policies may activate fingerprint unlock.' \
+            'An earlier revision accepted an unenrolled finger on 10a5:9200. Use passwords and restrict this build to isolated tests.' \
             '' \
             'This is not an official Arch or upstream libfprint release.' \
             'The package is unsigned; verify SHA256SUMS and the GitHub artifact attestation.' \
             'Preserve password access and a stock libfprint rollback package before installation.' \
             > release-notes.md
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --verify-tag \
+            --verify-tag --prerelease \
             --title "libfprint-fpcmoh ${{ needs.build.outputs.package_version }}" \
             --notes-file release-notes.md
